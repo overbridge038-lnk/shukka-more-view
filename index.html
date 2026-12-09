@@ -22,12 +22,11 @@ tr.grp{cursor:pointer}tr.grp:hover td{background:var(--sf2)}tr.grp:focus-visible
 .tg{display:inline-block;width:1.1em;color:var(--mu)}small.ol{color:var(--mu)}small.ol b{color:var(--ink)}
 tr.det td{background:var(--sf2);font-size:.82rem;color:var(--mu);white-space:normal}tr.det.drem td{background:color-mix(in srgb,var(--bad) 8%,var(--sf2))}tr.det b{color:var(--ink)}.empty{text-align:center;color:var(--mu);padding:24px}#net b{color:var(--ink)}#net .x{color:var(--bad);font-weight:700}a.bk{color:var(--ac)}
 </style></head><body><main>
-<h1>出荷漏れ照合（閲覧用） <small>ver 2026-11-18b</small> <small id="ver"></small></h1><div class="meta" id="net"></div><div class="chips" id="dayF"></div><div class="meta">60秒ごとに最新の照合結果を読み直します。行をクリックすると、納入番号・オーダーごとの内訳が開きます。コメントの入力や照合は、照合しているPCで行ってください。</div>
+<h1>出荷漏れ照合（閲覧用） <small>ver 2026-12-09</small> <small id="ver"></small></h1><div class="meta" id="net"></div><div class="chips" id="dayF"></div><div class="meta">60秒ごとに最新の照合結果を読み直します。行をクリックすると、納入番号・オーダーごとの内訳が開きます。コメントの入力や照合は、照合しているPCで行ってください。</div>
 <div id="band"></div><div class="kpis" id="kpis"></div>
 <div class="box"><div class="meta">照合範囲</div><div id="scope"></div><div class="meta" style="margin-top:6px">端末ごとの最終読取（これより後の読取は、まだDriveに上がっていません）</div><div class="fr" id="fresh"></div></div>
 <div class="chips" id="stF"></div><div class="chips" id="mkF"></div>
 <div class="tw"><table><thead><tr><th>状態</th><th>背番号</th><th>品番</th><th>納入先</th><th class="n">かんばん枚数</th><th class="n">照合済</th><th class="n">残り</th><th>最終スキャン</th><th>コメント</th></tr></thead><tbody id="tb"></tbody></table></div>
-<div class="box"><details><summary id="ngSum"></summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>区分</th><th>種別</th><th>時刻</th><th>背番号</th><th>品番</th><th>番号</th><th>理由</th><th>ファイル</th></tr></thead><tbody id="ngTb"></tbody></table></div></details></div>
 </main><script>
 let D=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -50,8 +49,8 @@ function draw(){
     ? '<div class="band old">📅 過去の状況：'+esc(DAY)+' の最後の照合（'+esc(D.atLabel)+'）　残り '+D.rem+'枚'+(D.ok?'・OK':'')+'</div>'
     : age>=90
     ? '<div class="band old">⚠ 最後の照合から'+age+'分たっています（'+esc(D.atLabel)+'）。照合しているPCの自動運転が止まっていないか確認してください。</div>'
-    : '<div class="band '+(D.ok?"ok":"ng")+'">'+(D.ok?"✔ OK：すべて照合済み":"⚠ 要確認：残り "+D.rem+"枚")+'　（照合 '+esc(D.atLabel)+'・'+age+'分前）</div>';
-  document.getElementById("kpis").innerHTML=[["かんばん枚数",D.tot,0],["残り",D.rem,D.rem],["過剰",D.over,D.over],["受注にないスキャン",D.unplanned,D.unplanned],["NG",D.ngs,D.ngs]]
+    : '';   // 2026-12-09：「OK／要確認 残り○枚」の帯は出さない（下の4つの数字で見る）。照合が古いときの注意は残す（あんどん）
+  document.getElementById("kpis").innerHTML=[["かんばん枚数",D.tot,0],["照合済",D.rows.reduce((a,r)=>a+(r.done||0),0),0],["残り",D.rem,D.rem],["過剰",D.over,D.over]]
     .map(([l,v,r])=>'<div class="kpi'+(r?" red":"")+'"><b>'+v+'</b><span>'+l+'</span></div>').join("");
   document.getElementById("scope").innerHTML=D.scope.map(esc).join("<br>")||"－";
   document.getElementById("fresh").innerHTML=D.fresh.map(x=>'<span class="'+(x.lost?"lost":x.stale?"stale":"")+'">'+esc(x.n)+'　'+esc(x.last)+'（'+x.mins+'分前）'+(x.lost?'　抜け'+x.lost+'件（通し'+esc(x.gaps)+'）':'')+'</span>').join("")||'<span>今日の読取はまだありません</span>';
@@ -68,8 +67,6 @@ function draw(){
     h+='<tr class="grp'+(r.rem?' hasrem':'')+'" data-k="'+esc(r.k)+'" tabindex="0" aria-expanded="'+isOpen+'"><td><span class="tg">'+(isOpen?'▾':'▸')+'</span><span class="pill '+r.s+'">'+ST[r.s]+'</span></td><td class="mono">'+esc(r.sb)+(r.ky?'<br><small style="font-weight:700;color:var(--ac)">協豊 '+esc(r.ky)+'</small>':'')+'</td><td class="mono">'+esc(r.p)+'</td><td style="white-space:normal">'+esc(r.dest)+(r.ol.length?r.ol.map(o=>'<br><small class="ol">オーダー <b>'+esc(o[0])+'</b>　'+o[1]+'枚（済'+o[2]+'・残'+o[3]+'）</small>').join(''):'')+'</td><td class="n">'+r.plan+'</td><td class="n">'+r.done+'</td><td class="n '+(r.rem?"rem":"")+'">'+r.rem+'</td><td class="mono">'+esc(r.last||"—")+'</td><td class="cm">'+esc(r.c)+'</td></tr>';
     if(isOpen) for(const d of r.det) h+='<tr class="det'+(d.rem?' drem':'')+'"><td colspan="3">番号 <b class="mono">'+esc(d.doc||"-")+'</b>'+(d.ord?'　オーダー <b class="mono">'+esc(d.ord)+'</b>':'')+(d.uke?'　受入 '+esc(d.uke):'')+'　背番号 <b class="mono">'+esc(d.sb)+'</b></td><td style="white-space:normal">'+esc(d.dest)+(d.mr?'　メイン '+esc(d.mr):'')+'</td><td class="n">'+d.c+'</td><td class="n">'+d.g+'</td><td class="n'+(d.rem?' rem':'')+'">'+d.rem+'</td><td colspan="2" style="white-space:normal">収容数 '+esc(d.pack)+(d.src?'<br>読み取り：'+esc(d.src):(d.rem?'<br><b style="color:var(--bad)">読み取りなし</b>':''))+'</td></tr>'; }
   document.getElementById("tb").innerHTML=h||'<tr><td colspan="9" class="empty">条件に合う行はありません</td></tr>';
-  document.getElementById("ngSum").textContent="NG・受注にないスキャン（"+(D.ngs+D.unplanned)+"件）"+(D.ng.length<D.ngs+D.unplanned?"　※先頭"+D.ng.length+"件を表示":"");
-  document.getElementById("ngTb").innerHTML=D.ng.map(s=>'<tr><td>'+esc(s.k)+'</td><td>'+esc(s.ty)+'</td><td>'+esc(s.t)+'</td><td>'+esc(s.sb)+'</td><td class="mono">'+esc(s.p)+'</td><td class="mono">'+esc(s.doc)+'</td><td style="white-space:normal">'+esc(s.why)+'</td><td>'+esc(s.f)+'</td></tr>').join("")||'<tr><td colspan="8" class="empty">ありません</td></tr>';
 }
 function toggleRow(tr){ const k=tr.dataset.k; if(OPEN.has(k)) OPEN.delete(k); else OPEN.add(k); try{localStorage.setItem("snapOpen",JSON.stringify([...OPEN].slice(-200)))}catch(x){} draw(); }
 document.addEventListener("keydown",e=>{ const tr=e.target.closest&&e.target.closest("tr.grp"); if(tr&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); toggleRow(tr); } });
